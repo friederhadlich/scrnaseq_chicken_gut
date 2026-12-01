@@ -1,0 +1,208 @@
+---
+title: "S_G2M_perCelltype"
+output: html_notebook
+date: "2026-11-30"
+---
+
+
+
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+knitr::opts_knit$set(root.dir = "~/winpro/I3-Omics_data/Surya/Chicken_Gut_scRNA/FINAL_CodesResults") # set it to the folder where the seurat object is located 
+getwd()
+```
+
+```{r}
+library(Seurat)
+```
+
+```{r}
+# read the seurat object 
+# res =0.3
+all_samples_sctransformed <-  readRDS(file="~/winpro/I3-Omics_data/Surya/Chicken_Gut_scRNA/FINAL_CodesResults/all_samples_sctransformed.rds")
+```
+
+```{r}
+Idents(all_samples_sctransformed) <- "annotation_clusters_TS_scMayoMap_lit"
+```
+
+```{r}
+LB.samples <- c("ju_168_LB", "ju_172_LB", "ju_174_LB", "ju_178_LB")
+LSL.samples <- c("ju_167_LSL", "ju_171_LSL", "ju_173_LSL", "ju_177_LSL")
+
+celltypes <- unique(all_samples_sctransformed@meta.data$annotation_clusters_TS_scMayoMap_lit)
+samples <- unique(all_samples_sctransformed@meta.data$orig.ident)
+df.sscore.strainwise.celltypewise <- data.frame(Cells = as.character(), 
+                                                orig.ident = as.character(), 
+                                                S.score = as.double(),
+                                                Phase = as.character(),
+                                                celltype = as.character(),
+                                                stringsAsFactors = F)
+
+set.seed(111)
+for (j in 1:length(celltypes)) {
+  if (celltypes[j] != "Endothelial") {
+  cellnr.persample <- unlist(str_split(as.character(table(all_samples_sctransformed@meta.data[all_samples_sctransformed@meta.data$annotation_clusters_TS_scMayoMap_lit == celltypes[j] & 
+                                                                                                                              all_samples_sctransformed@meta.data$Phase== "S",]$orig.ident)), ","))
+  print(cellnr.persample)
+  min.val.strainwise.for.celltype <- min(as.integer(unlist(str_split(as.character(table(all_samples_sctransformed@meta.data[all_samples_sctransformed@meta.data$annotation_clusters_TS_scMayoMap_lit == celltypes[j] & 
+                                                                                                                              all_samples_sctransformed@meta.data$Phase== "S",]$orig.ident)), ","))))
+  for (i in 1:length(samples)) {
+    sample.cellnames.downsampled <- sample(rownames(all_samples_sctransformed@meta.data[all_samples_sctransformed@meta.data$annotation_clusters_TS_scMayoMap_lit == celltypes[j] & 
+                                                                       all_samples_sctransformed@meta.data$orig.ident == samples[i] & all_samples_sctransformed@meta.data$Phase == "S", ]), min.val.strainwise.for.celltype)
+    subset.df <- all_samples_sctransformed@meta.data[rownames(all_samples_sctransformed@meta.data) %in% sample.cellnames.downsampled, c("orig.ident", "S.Score", "Phase")]
+    subset.df <-  rownames_to_column(subset.df, var = "Cells") %>% as_tibble()
+    subset.df$celltype <- rep(celltypes[j], length(subset.df$orig.ident))
+    df.sscore.strainwise.celltypewise <- rbind(df.sscore.strainwise.celltypewise, as.data.frame(subset.df))
+    }
+  }
+}
+
+df.sscore.strainwise.celltypewise$family <- ifelse(df.sscore.strainwise.celltypewise$orig.ident %in%  LB.samples, "LB", "LSL")
+
+
+df.g2mscore.strainwise.celltypewise <- data.frame(Cells = as.character(), 
+                                                orig.ident = as.character(), 
+                                                G2M.score = as.double(),
+                                                Phase = as.character(),
+                                                celltype = as.character(),
+                                                stringsAsFactors = F)
+
+set.seed(111)
+for (j in 1:length(celltypes)) {
+  cellnr.persample <- unlist(str_split(as.character(table(all_samples_sctransformed@meta.data[all_samples_sctransformed@meta.data$annotation_clusters_TS_scMayoMap_lit == celltypes[j] & 
+                                                                                                                              all_samples_sctransformed@meta.data$Phase== "G2M",]$orig.ident)), ","))
+  print(cellnr.persample)
+  min.val.strainwise.for.celltype <- min(as.integer(unlist(str_split(as.character(table(all_samples_sctransformed@meta.data[all_samples_sctransformed@meta.data$annotation_clusters_TS_scMayoMap_lit == celltypes[j] & 
+                                                                                                                              all_samples_sctransformed@meta.data$Phase== "G2M",]$orig.ident)), ","))))
+  for (i in 1:length(samples)) {
+    sample.cellnames.downsampled <- sample(rownames(all_samples_sctransformed@meta.data[all_samples_sctransformed@meta.data$annotation_clusters_TS_scMayoMap_lit == celltypes[j] & 
+                                                                       all_samples_sctransformed@meta.data$orig.ident == samples[i] & all_samples_sctransformed@meta.data$Phase == "G2M", ]), min.val.strainwise.for.celltype)
+    subset.df <- all_samples_sctransformed@meta.data[rownames(all_samples_sctransformed@meta.data) %in% sample.cellnames.downsampled, c("orig.ident", "G2M.Score", "Phase")]
+    subset.df <-  rownames_to_column(subset.df, var = "Cells") %>% as_tibble()
+    subset.df$celltype <- rep(celltypes[j], length(subset.df$orig.ident))
+    df.g2mscore.strainwise.celltypewise <- rbind(df.g2mscore.strainwise.celltypewise, as.data.frame(subset.df))
+    }
+}
+
+df.g2mscore.strainwise.celltypewise$family <- ifelse(df.g2mscore.strainwise.celltypewise$orig.ident %in%  LB.samples, "LB", "LSL")
+```
+# S.score
+```{r}
+df.sscore.median.strainwise.celltypewise <- data.frame(orig.ident = as.character(), 
+                                            S.score.median = as.double(),
+                                            celltype = as.character(),
+                                            family = as.character(),
+                                            stringsAsFactors = F)
+
+for (i in 1:length(unique(df.sscore.strainwise.celltypewise$celltype)) ) {
+  df <- data.frame(matrix(NA,    # Create empty data frame
+                          nrow = length(unique(df.sscore.strainwise.celltypewise$orig.ident)),
+                          ncol = 4))
+  
+  colnames(df) <- c("orig.ident", "S.score.median", "celltype", "family") 
+  celltype <- unique(df.sscore.strainwise.celltypewise$celltype)[i]
+  samples <- unique(df.sscore.strainwise.celltypewise$orig.ident)
+  family <- unlist(lapply(1:length(samples), function(x) str_split(samples[x], "_")[[1]][[3]]))
+  median.score <- as.list(samples)
+  for (j in 1:length(samples)) {
+    median.score[j] <- median(df.sscore.strainwise.celltypewise[df.sscore.strainwise.celltypewise$celltype==celltype & 
+                                           df.sscore.strainwise.celltypewise$orig.ident==samples[j],]$S.Score)
+  }
+  median.score <- unlist(median.score)   
+  celltype.df <- rep(celltype, length(samples))
+  
+  df$orig.ident <- samples 
+  df$S.score.median = median.score 
+  df$celltype = celltype.df
+  df$family = family
+  df.sscore.median.strainwise.celltypewise <- rbind(df.sscore.median.strainwise.celltypewise, df)
+}
+```
+
+```{r}
+for (i in 1:length(unique(df.sscore.median.strainwise.celltypewise$celltype))) {
+  celltype.df <- unique(df.sscore.median.strainwise.celltypewise$celltype)[i]
+  print(celltype.df)
+  df <- subset(df.sscore.median.strainwise.celltypewise, subset = celltype == celltype.df)
+  
+  print(wilcox.test(S.score.median~family, data  = df, 
+              exact = FALSE, 
+              correct = FALSE, 
+              conf.int = TRUE)) 
+}
+```
+
+```{r}
+for (i in 1:length(unique(df.sscore.median.strainwise.celltypewise$celltype))) {
+  celltype.df <- unique(df.sscore.median.strainwise.celltypewise$celltype)[i]
+  print(celltype.df)
+  df <- subset(df.sscore.median.strainwise.celltypewise, subset = celltype == celltype.df)
+  
+  print(mood.test(S.score.median~family, data  = df, 
+              exact = FALSE, 
+              correct = FALSE, 
+              conf.int = TRUE)) 
+}
+```
+
+# G2M score
+```{r}
+df.g2mscore.median.strainwise.celltypewise <- data.frame(orig.ident = as.character(), 
+                                            G2M.score.median = as.double(),
+                                            celltype = as.character(),
+                                            family = as.character(),
+                                            stringsAsFactors = F)
+
+for (i in 1:length(unique(df.g2mscore.strainwise.celltypewise$celltype)) ) {
+  df <- data.frame(matrix(NA,    # Create empty data frame
+                          nrow = length(unique(df.g2mscore.strainwise.celltypewise$orig.ident)),
+                          ncol = 4))
+  
+  colnames(df) <- c("orig.ident", "G2M.score.median", "celltype", "family") 
+  celltype <- unique(df.g2mscore.strainwise.celltypewise$celltype)[i]
+  samples <- unique(df.g2mscore.strainwise.celltypewise$orig.ident)
+  family <- unlist(lapply(1:length(samples), function(x) str_split(samples[x], "_")[[1]][[3]]))
+  median.score <- as.list(samples)
+  for (j in 1:length(samples)) {
+    median.score[j] <- median(df.g2mscore.strainwise.celltypewise[df.g2mscore.strainwise.celltypewise$celltype==celltype &
+                                                                    df.g2mscore.strainwise.celltypewise$orig.ident==samples[j],]$G2M.Score)
+  }
+  median.score <- unlist(median.score)   
+  celltype.df <- rep(celltype, length(samples))
+  
+  df$orig.ident <- samples 
+  df$G2M.score.median = median.score 
+  df$celltype = celltype.df
+  df$family = family
+  df.g2mscore.median.strainwise.celltypewise <- rbind(df.g2mscore.median.strainwise.celltypewise, df)
+}
+```
+
+```{r}
+for (i in 1:length(unique(df.g2mscore.median.strainwise.celltypewise$celltype))) {
+  celltype.df <- unique(df.g2mscore.median.strainwise.celltypewise$celltype)[i]
+  print(celltype.df)
+  df <- subset(df.g2mscore.median.strainwise.celltypewise, subset = celltype == celltype.df)
+  
+  print(wilcox.test(G2M.score.median~family, data  = df, 
+              exact = FALSE, 
+              correct = FALSE, 
+              conf.int = TRUE)) 
+}
+```
+
+```{r}
+for (i in 1:length(unique(df.g2mscore.median.strainwise.celltypewise$celltype))) {
+  celltype.df <- unique(df.g2mscore.median.strainwise.celltypewise$celltype)[i]
+  print(celltype.df)
+  df <- subset(df.g2mscore.median.strainwise.celltypewise, subset = celltype == celltype.df)
+  
+  print(mood.test(G2M.score.median~family, data  = df, 
+              exact = FALSE, 
+              correct = FALSE, 
+              conf.int = TRUE)) 
+}
+```
