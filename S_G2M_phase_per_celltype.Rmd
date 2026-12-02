@@ -2,6 +2,7 @@
 title: "S_G2M_perCelltype"
 output: html_notebook
 date: "2026-11-30"
+author: "Surya Hembrom"
 ---
 
 
@@ -16,6 +17,8 @@ getwd()
 
 ```{r}
 library(Seurat)
+library(stringr)
+library(tibble)
 ```
 
 ```{r}
